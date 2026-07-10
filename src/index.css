@@ -460,6 +460,20 @@ button {
   font-weight: 800;
 }
 
+.input-area button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.input-area .cancel-request-btn {
+  width: 90px;
+  background: #b91c1c;
+}
+
+.browser-command-grid {
+  margin-top: 18px;
+}
+
 .result-card pre,
 .history-card pre {
   background: #111827;

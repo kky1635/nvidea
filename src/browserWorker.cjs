@@ -110,6 +110,58 @@ const handleCommand = async (type, payload = {}) => {
     };
   }
 
+  if (type === 'click') {
+    const targetPage = await ensurePage();
+    const selector = String(payload.selector || '').trim();
+
+    if (!selector) throw new Error('클릭할 CSS 선택자를 입력하세요.');
+
+    await targetPage.locator(selector).first().click({ timeout: 15000 });
+
+    return {
+      ok: true,
+      message: `요소를 클릭했습니다: ${selector}`,
+      title: await targetPage.title(),
+      url: targetPage.url(),
+    };
+  }
+
+  if (type === 'type') {
+    const targetPage = await ensurePage();
+    const selector = String(payload.selector || '').trim();
+    const text = String(payload.text || '');
+
+    if (!selector) throw new Error('입력할 CSS 선택자를 입력하세요.');
+    if (!text) throw new Error('입력할 내용을 작성하세요.');
+
+    await targetPage.locator(selector).first().fill(text, { timeout: 15000 });
+
+    return {
+      ok: true,
+      message: `텍스트 입력을 완료했습니다: ${selector}`,
+      title: await targetPage.title(),
+      url: targetPage.url(),
+    };
+  }
+
+  if (type === 'scroll') {
+    const targetPage = await ensurePage();
+    const amount = Number(payload.amount || 600);
+
+    if (!Number.isFinite(amount) || Math.abs(amount) > 10000) {
+      throw new Error('스크롤 값은 -10000부터 10000 사이여야 합니다.');
+    }
+
+    await targetPage.mouse.wheel(0, amount);
+
+    return {
+      ok: true,
+      message: `${amount}px 스크롤했습니다.`,
+      title: await targetPage.title(),
+      url: targetPage.url(),
+    };
+  }
+
   if (type === 'close') {
     await closeBrowser();
 
