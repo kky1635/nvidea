@@ -4,12 +4,16 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
+    executableName: 'ARION AI Desktop',
   },
   rebuildConfig: {},
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
-      config: {},
+      config: {
+        name: 'arion_ai_desktop',
+        setupExe: 'ARION-AI-Desktop-Setup.exe',
+      },
     },
     {
       name: '@electron-forge/maker-zip',

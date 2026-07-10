@@ -19,6 +19,7 @@ const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 let browserWorker = null;
 let browserRequestId = 1;
 const browserPendingRequests = new Map();
+const activeNvidiaRequests = new Map();
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -114,11 +115,17 @@ const parseNvidiaResponse = (rawText) => {
   return JSON.stringify(data, null, 2);
 };
 
-const requestNvidia = async ({ model, messages, mode, maxTokens = 2048 }) => {
+const requestNvidia = async ({
+  model,
+  messages,
+  mode,
+  maxTokens = 2048,
+  requestController,
+}) => {
   const apiKey = getNvidiaApiKey();
   const prompt = buildPrompt({ messages, mode });
 
-  const controller = new AbortController();
+  const controller = requestController || new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, 90000);
@@ -677,7 +684,13 @@ const createUpgradePlan = async () => {
   };
 };
 
-ipcMain.handle('nvidia-chat', async (_event, payload) => {
+ipcMain.handle('nvidia-chat', async (event, payload) => {
+  const requestKey = event.sender.id;
+  const controller = new AbortController();
+
+  activeNvidiaRequests.get(requestKey)?.abort();
+  activeNvidiaRequests.set(requestKey, controller);
+
   try {
     const { model, messages, mode } = payload;
 
@@ -693,6 +706,7 @@ ipcMain.handle('nvidia-chat', async (_event, payload) => {
       model,
       messages,
       mode,
+      requestController: controller,
     });
 
     return {
@@ -704,7 +718,21 @@ ipcMain.handle('nvidia-chat', async (_event, payload) => {
       ok: false,
       error: error.message || String(error),
     };
+  } finally {
+    if (activeNvidiaRequests.get(requestKey) === controller) {
+      activeNvidiaRequests.delete(requestKey);
+    }
   }
+});
+
+ipcMain.handle('nvidia-cancel', (event) => {
+  const controller = activeNvidiaRequests.get(event.sender.id);
+
+  if (!controller) return { ok: false, message: '취소할 요청이 없습니다.' };
+
+  controller.abort();
+  activeNvidiaRequests.delete(event.sender.id);
+  return { ok: true, message: 'AI 요청을 취소했습니다.' };
 });
 
 ipcMain.handle('nvidia-connection-test', async (_event, payload = {}) => {
@@ -744,6 +772,18 @@ ipcMain.handle('browser-open', async () => {
 
 ipcMain.handle('browser-goto', async (_event, payload) => {
   return sendBrowserCommand('goto', payload);
+});
+
+ipcMain.handle('browser-click', async (_event, payload) => {
+  return sendBrowserCommand('click', payload);
+});
+
+ipcMain.handle('browser-type', async (_event, payload) => {
+  return sendBrowserCommand('type', payload);
+});
+
+ipcMain.handle('browser-scroll', async (_event, payload) => {
+  return sendBrowserCommand('scroll', payload);
 });
 
 ipcMain.handle('browser-screenshot', async () => {

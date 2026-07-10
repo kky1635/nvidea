@@ -60,6 +60,7 @@ const pageInfo = {
 };
 
 let currentPage = 'chat';
+let chatRequestRunning = false;
 
 const loadModelSettings = () => {
   return {
@@ -224,6 +225,7 @@ const chatWorkspace = (type) => {
       <div class="input-area">
         <textarea id="user-input" placeholder="요청 내용을 입력하세요"></textarea>
         <button id="send-btn">보내기</button>
+        <button class="cancel-request-btn" id="cancel-request-btn" hidden>취소</button>
       </div>
     </section>
   `;
@@ -292,6 +294,21 @@ const codingPage = () => {
         <span>요청 내용</span>
         <textarea id="coding-request" placeholder="예: Electron 앱에서 이미지 업로드 기능을 만들어줘"></textarea>
       </label>
+
+      <div class="form-grid browser-command-grid">
+        <label class="field">
+          <span>CSS 선택자</span>
+          <input id="browser-selector" placeholder="예: input[name=q] 또는 button.submit" />
+        </label>
+        <label class="field">
+          <span>입력할 텍스트</span>
+          <input id="browser-text" placeholder="선택한 요소에 입력할 내용" />
+        </label>
+        <label class="field">
+          <span>스크롤 거리(px)</span>
+          <input id="browser-scroll-amount" type="number" min="-10000" max="10000" value="600" />
+        </label>
+      </div>
 
       <label class="field full">
         <span>오류 로그 / 기존 코드</span>
@@ -565,6 +582,9 @@ const browserPage = () => {
         <button class="action-btn" id="browser-open-btn">브라우저 열기</button>
         <button class="action-btn" id="browser-goto-btn">URL 접속</button>
         <button class="action-btn" id="browser-shot-btn">화면 캡처</button>
+        <button class="secondary-btn" id="browser-click-btn">요소 클릭</button>
+        <button class="secondary-btn" id="browser-type-btn">텍스트 입력</button>
+        <button class="secondary-btn" id="browser-scroll-btn">스크롤</button>
         <button class="danger-btn" id="browser-close-btn">브라우저 닫기</button>
       </div>
     </section>
@@ -775,6 +795,8 @@ const callNvidiaText = async ({ model, mode, text }) => {
 };
 
 const sendChatMessage = async () => {
+  if (chatRequestRunning) return;
+
   const input = document.querySelector('#user-input');
   const text = input.value.trim();
 
@@ -789,6 +811,12 @@ const sendChatMessage = async () => {
   input.value = '';
 
   const loadingBubble = addMessage('ai', 'NVIDIA AI가 답변을 생성하는 중입니다...');
+  const sendButton = document.querySelector('#send-btn');
+  const cancelButton = document.querySelector('#cancel-request-btn');
+
+  chatRequestRunning = true;
+  sendButton.disabled = true;
+  cancelButton.hidden = false;
 
   try {
     const result = await callNvidiaText({
@@ -805,7 +833,13 @@ const sendChatMessage = async () => {
       content: result
     });
   } catch (error) {
-    loadingBubble.textContent = `오류가 발생했습니다.\n\n${error.message}`;
+    loadingBubble.textContent = error.message.includes('중단')
+      ? '요청이 취소되었습니다.'
+      : `오류가 발생했습니다.\n\n${error.message}`;
+  } finally {
+    chatRequestRunning = false;
+    if (sendButton) sendButton.disabled = false;
+    if (cancelButton) cancelButton.hidden = true;
   }
 };
 
@@ -884,6 +918,14 @@ const bindPageEvents = () => {
 
   const sendBtn = document.querySelector('#send-btn');
   if (sendBtn) sendBtn.addEventListener('click', sendChatMessage);
+
+  const cancelRequestBtn = document.querySelector('#cancel-request-btn');
+  if (cancelRequestBtn) {
+    cancelRequestBtn.addEventListener('click', async () => {
+      cancelRequestBtn.disabled = true;
+      await window.arionAI.cancel();
+    });
+  }
 
   const userInput = document.querySelector('#user-input');
   if (userInput) {
@@ -1108,6 +1150,63 @@ ${motion}
   }
 
   const browserShotBtn = document.querySelector('#browser-shot-btn');
+
+  const runApprovedBrowserAction = async ({ action, summary, runningMessage }) => {
+    if (!confirm(`${summary}\n\n이 작업을 실행할까요?`)) return;
+
+    setBrowserResult(runningMessage);
+
+    try {
+      const result = await action();
+      if (!result.ok) throw new Error(result.error);
+      setBrowserResult(`${result.message}\n\n제목: ${result.title}\nURL: ${result.url}`);
+    } catch (error) {
+      setBrowserResult(`오류가 발생했습니다.\n\n${error.message}`);
+    }
+  };
+
+  const browserClickBtn = document.querySelector('#browser-click-btn');
+  if (browserClickBtn) {
+    browserClickBtn.addEventListener('click', async () => {
+      const selector = document.querySelector('#browser-selector').value.trim();
+      if (!selector) return alert('클릭할 CSS 선택자를 입력하세요.');
+
+      await runApprovedBrowserAction({
+        summary: `클릭 대상: ${selector}`,
+        runningMessage: '승인된 클릭을 실행하는 중입니다...',
+        action: () => window.arionBrowser.click(selector)
+      });
+    });
+  }
+
+  const browserTypeBtn = document.querySelector('#browser-type-btn');
+  if (browserTypeBtn) {
+    browserTypeBtn.addEventListener('click', async () => {
+      const selector = document.querySelector('#browser-selector').value.trim();
+      const text = document.querySelector('#browser-text').value;
+      if (!selector || !text) return alert('CSS 선택자와 입력 내용을 작성하세요.');
+
+      await runApprovedBrowserAction({
+        summary: `입력 대상: ${selector}\n입력 내용: ${text}`,
+        runningMessage: '승인된 텍스트 입력을 실행하는 중입니다...',
+        action: () => window.arionBrowser.type(selector, text)
+      });
+    });
+  }
+
+  const browserScrollBtn = document.querySelector('#browser-scroll-btn');
+  if (browserScrollBtn) {
+    browserScrollBtn.addEventListener('click', async () => {
+      const amount = Number(document.querySelector('#browser-scroll-amount').value);
+
+      await runApprovedBrowserAction({
+        summary: `스크롤 거리: ${amount}px`,
+        runningMessage: '스크롤하는 중입니다...',
+        action: () => window.arionBrowser.scroll(amount)
+      });
+    });
+  }
+
   if (browserShotBtn) {
     browserShotBtn.addEventListener('click', async () => {
       setBrowserResult('화면을 캡처하는 중입니다...');

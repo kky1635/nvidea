@@ -10,9 +10,11 @@ Playwright worker.
 - NVIDIA model selection for chat and coding
 - Image, vision, video, and OCR workflow screens
 - Browser open, navigation, screenshot, and shutdown controls
+- Approval-gated browser click, text input, and scrolling
 - Read-only application, API, and browser-worker diagnostics
 - Local settings and work history
 - Live NVIDIA connection test with response latency
+- Cancellable AI chat requests
 - Human-readable diagnostic cards and JSON history export
 - Context-isolated Electron renderer with a narrow preload API
 
@@ -75,7 +77,7 @@ architecture, product scope, security model, milestones, and delivery checklist.
 
 This repository is an active foundation build. The immediate priorities are
 provider-backed media execution, structured task orchestration, permissioned file
-tools, automated tests, and signed installers.
+tools, expanded automated tests, and signed installers.
 
 ## License
 
