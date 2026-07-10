@@ -12,6 +12,8 @@ Playwright worker.
 - Browser open, navigation, screenshot, and shutdown controls
 - Read-only application, API, and browser-worker diagnostics
 - Local settings and work history
+- Live NVIDIA connection test with response latency
+- Human-readable diagnostic cards and JSON history export
 - Context-isolated Electron renderer with a narrow preload API
 
 Media generation and analysis screens currently provide the product workflow and
@@ -35,6 +37,12 @@ npm run package
 ```
 
 The packaged application is written to `out/`.
+
+Run the source validation checks without starting the desktop window:
+
+```powershell
+npm run check
+```
 
 ## Security
 

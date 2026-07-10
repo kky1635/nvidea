@@ -114,7 +114,7 @@ const parseNvidiaResponse = (rawText) => {
   return JSON.stringify(data, null, 2);
 };
 
-const requestNvidia = async ({ model, messages, mode }) => {
+const requestNvidia = async ({ model, messages, mode, maxTokens = 2048 }) => {
   const apiKey = getNvidiaApiKey();
   const prompt = buildPrompt({ messages, mode });
 
@@ -133,7 +133,7 @@ const requestNvidia = async ({ model, messages, mode }) => {
     ],
     temperature: 0.7,
     top_p: 0.95,
-    max_tokens: 2048,
+    max_tokens: maxTokens,
     stream: false,
   };
 
@@ -702,6 +702,37 @@ ipcMain.handle('nvidia-chat', async (_event, payload) => {
   } catch (error) {
     return {
       ok: false,
+      error: error.message || String(error),
+    };
+  }
+});
+
+ipcMain.handle('nvidia-connection-test', async (_event, payload = {}) => {
+  const startedAt = Date.now();
+
+  try {
+    const model =
+      payload.model ||
+      process.env.NVIDIA_CHAT_MODEL ||
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+
+    await requestNvidia({
+      model,
+      mode: 'connection-test',
+      maxTokens: 8,
+      messages: [{ role: 'user', content: '연결 확인이라고 짧게 답하세요.' }],
+    });
+
+    return {
+      ok: true,
+      model,
+      latencyMs: Date.now() - startedAt,
+      message: 'NVIDIA API가 정상 응답했습니다.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - startedAt,
       error: error.message || String(error),
     };
   }

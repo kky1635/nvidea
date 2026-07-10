@@ -92,6 +92,21 @@ const clearHistory = () => {
   localStorage.removeItem(STORAGE_KEY_HISTORY);
 };
 
+const exportHistory = () => {
+  const history = loadHistory();
+  const blob = new Blob([JSON.stringify(history, null, 2)], {
+    type: 'application/json'
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+
+  link.href = url;
+  link.download = `arion-history-${date}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
 const getCurrentModel = () => {
   const settings = loadModelSettings();
   const modelType = pageInfo[currentPage].modelType;
@@ -594,7 +609,7 @@ const diagnosticsPage = () => {
 
     <section class="result-card">
       <h3>진단 결과</h3>
-      <pre id="diagnostics-result">아직 진단 결과가 없습니다.</pre>
+      <div id="diagnostics-result">아직 진단 결과가 없습니다.</div>
     </section>
   `;
 };
@@ -630,7 +645,10 @@ const historyPage = () => {
     <section class="tool-card">
       <div class="section-row">
         <h3>작업 기록</h3>
-        <button class="danger-btn" id="clear-history-btn">기록 삭제</button>
+        <div class="inline-actions">
+          <button class="secondary-btn" id="export-history-btn">기록 내보내기</button>
+          <button class="danger-btn" id="clear-history-btn">기록 삭제</button>
+        </div>
       </div>
 
       <div class="history-list">
@@ -661,7 +679,12 @@ const settingsPage = () => {
         ${modelSelect('OCR 모델', 'ocr', 'setting-ocr-model')}
       </div>
 
-      <button class="action-btn" id="save-settings-btn">설정 저장</button>
+      <div class="inline-actions settings-actions">
+        <button class="action-btn" id="save-settings-btn">설정 저장</button>
+        <button class="secondary-btn" id="reset-settings-btn">기본값 복원</button>
+        <button class="secondary-btn" id="test-nvidia-btn">NVIDIA 실제 연결 테스트</button>
+      </div>
+      <p class="status-line" id="nvidia-test-result" aria-live="polite"></p>
     </section>
 
     <section class="result-card">
@@ -816,7 +839,39 @@ const setDiagnosticsResult = (data) => {
   const resultBox = document.querySelector('#diagnostics-result');
   if (!resultBox) return;
 
-  resultBox.textContent = JSON.stringify(data, null, 2);
+  if (!data || data.status === 'running') {
+    resultBox.innerHTML = `<p class="diagnostic-loading">${data?.message || '진단 중입니다...'}</p>`;
+    return;
+  }
+
+  const checks = (data.checks || [])
+    .map((check) => `
+      <article class="diagnostic-item ${check.status === 'pass' ? 'pass' : 'fail'}">
+        <span class="diagnostic-state">${check.status === 'pass' ? '정상' : '확인 필요'}</span>
+        <div>
+          <strong>${check.label}</strong>
+          <p>${check.message}</p>
+        </div>
+      </article>
+    `)
+    .join('');
+
+  const plan = (data.plan || [])
+    .map((item) => `
+      <article class="diagnostic-item plan">
+        <span class="diagnostic-state">${item.step}</span>
+        <div><strong>${item.title}</strong><p>${item.reason}</p></div>
+      </article>
+    `)
+    .join('');
+
+  resultBox.innerHTML = `
+    <div class="diagnostic-summary ${data.ok ? 'pass' : 'fail'}">
+      <strong>${data.title || '진단 결과'}</strong>
+      <p>${data.summary || data.error || ''}</p>
+    </div>
+    <div class="diagnostic-list">${checks || plan}</div>
+  `;
 };
 
 const bindPageEvents = () => {
@@ -1168,6 +1223,35 @@ ${motion}
       alert('모델 설정이 저장되었습니다.');
       renderPage('settings');
     });
+  }
+
+  const resetSettingsBtn = document.querySelector('#reset-settings-btn');
+  if (resetSettingsBtn) {
+    resetSettingsBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY_MODELS);
+      renderPage('settings');
+    });
+  }
+
+  const testNvidiaBtn = document.querySelector('#test-nvidia-btn');
+  if (testNvidiaBtn) {
+    testNvidiaBtn.addEventListener('click', async () => {
+      const resultBox = document.querySelector('#nvidia-test-result');
+      const model = document.querySelector('#setting-chat-model').value;
+      resultBox.className = 'status-line running';
+      resultBox.textContent = 'NVIDIA API에 실제 요청을 보내는 중입니다...';
+
+      const result = await window.arionAI.testConnection(model);
+      resultBox.className = `status-line ${result.ok ? 'pass' : 'fail'}`;
+      resultBox.textContent = result.ok
+        ? `${result.message} (${result.latencyMs}ms)`
+        : `연결 실패: ${result.error}`;
+    });
+  }
+
+  const exportHistoryBtn = document.querySelector('#export-history-btn');
+  if (exportHistoryBtn) {
+    exportHistoryBtn.addEventListener('click', exportHistory);
   }
 
   const clearHistoryBtn = document.querySelector('#clear-history-btn');
