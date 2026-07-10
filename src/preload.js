@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('arionAI', {
   chat: (payload) => ipcRenderer.invoke('nvidia-chat', payload),
+  testConnection: (model) =>
+    ipcRenderer.invoke('nvidia-connection-test', { model }),
 });
 
 contextBridge.exposeInMainWorld('arionBrowser', {
