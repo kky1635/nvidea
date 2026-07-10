@@ -1,0 +1,74 @@
+# ARION AI Desktop
+
+ARION AI Desktop is a Korean-first Electron workspace for AI chat, coding support,
+media workflows, browser automation, and local self-diagnostics. Text generation
+uses NVIDIA's OpenAI-compatible API, while browser work runs in an isolated
+Playwright worker.
+
+## Current capabilities
+
+- NVIDIA model selection for chat and coding
+- Image, vision, video, and OCR workflow screens
+- Browser open, navigation, screenshot, and shutdown controls
+- Read-only application, API, and browser-worker diagnostics
+- Local settings and work history
+- Context-isolated Electron renderer with a narrow preload API
+
+Media generation and analysis screens currently provide the product workflow and
+request preparation layer. Their provider-specific API execution is planned work.
+
+## Quick start
+
+Requirements: Node.js 20 or newer and an NVIDIA API key.
+
+```powershell
+npm install
+Copy-Item .env.example .env
+# Edit .env and set NVIDIA_API_KEY
+npm start
+```
+
+Create a packaged desktop build:
+
+```powershell
+npm run package
+```
+
+The packaged application is written to `out/`.
+
+## Security
+
+- `.env`, dependencies, caches, and build output are excluded from Git.
+- API keys stay in the Electron main process and are never exposed to the renderer.
+- `contextIsolation` is enabled and `nodeIntegration` is disabled.
+- Browser automation runs in a child process and communicates through typed IPC.
+- Diagnostics do not modify project files.
+
+Do not paste a real API key into issues, screenshots, commits, or chat logs.
+
+## Project structure
+
+```text
+src/main.js             Electron lifecycle, NVIDIA API, diagnostics, IPC
+src/preload.js          Restricted renderer bridge
+src/renderer.js         Product screens and interactions
+src/modelOptions.js     Model catalog and defaults
+src/browserWorker.cjs   Isolated Playwright browser process
+src/index.css           Responsive desktop UI
+docs/                   Architecture and build planning
+```
+
+## Planning
+
+See [ARION AI design and build plan](docs/ARION_AI_DESIGN_BUILD_PLAN.md) for the
+architecture, product scope, security model, milestones, and delivery checklist.
+
+## Status
+
+This repository is an active foundation build. The immediate priorities are
+provider-backed media execution, structured task orchestration, permissioned file
+tools, automated tests, and signed installers.
+
+## License
+
+MIT
