@@ -1,7 +1,7 @@
 {
   "name": "arion-ai-desktop",
   "productName": "ARION AI Desktop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A privacy-conscious desktop AI workspace powered by NVIDIA models.",
   "main": ".vite/build/main.js",
   "private": true,
