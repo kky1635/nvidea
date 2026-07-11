@@ -1,5 +1,6 @@
 import './index.css';
 import { MODEL_OPTIONS, DEFAULT_MODEL_SELECTION } from './modelOptions.js';
+import arionHeroUrl from '../assets/arion-hero-v2.png';
 
 const root = document.querySelector('#root');
 
@@ -235,6 +236,10 @@ const chatPage = () => {
   const model = getCurrentModel();
 
   return `
+    <section class="brand-visual" aria-label="ARION brand">
+      <img src="${arionHeroUrl}" alt="ARION, 생각보다 먼저 달린다" />
+    </section>
+
     ${featureHeader(
       'AI Chat',
       '무엇을 도와드릴까요?',
@@ -381,11 +386,11 @@ const imagePage = () => {
         <textarea id="image-prompt" placeholder="예: 따뜻한 조명 아래 어머니와 아이가 서로를 바라보는 감동적인 장면"></textarea>
       </label>
 
-      <button class="action-btn" id="image-generate-btn">이미지 생성 요청 만들기</button>
+      <button class="action-btn" id="image-generate-btn">NVIDIA로 이미지 생성</button>
     </section>
 
     <section class="result-card">
-      <h3>생성 요청 미리보기</h3>
+      <h3>생성 결과</h3>
       <pre id="image-result">아직 생성 요청이 없습니다.</pre>
     </section>
   `;
@@ -432,11 +437,11 @@ const visionPage = () => {
         <textarea id="vision-request" placeholder="예: 이 이미지를 쇼츠 영상 프롬프트로 바꿔줘"></textarea>
       </label>
 
-      <button class="action-btn" id="vision-analyze-btn">이미지 분석 요청 만들기</button>
+      <button class="action-btn" id="vision-analyze-btn">NVIDIA로 이미지 분석</button>
     </section>
 
     <section class="result-card">
-      <h3>분석 요청 미리보기</h3>
+      <h3>분석 결과</h3>
       <pre id="vision-result">아직 분석 요청이 없습니다.</pre>
     </section>
   `;
@@ -504,7 +509,7 @@ const videoPage = () => {
         <textarea id="video-motion" placeholder="예: 인물이 천천히 고개를 돌리며 창밖을 바라본다"></textarea>
       </label>
 
-      <button class="action-btn" id="video-generate-btn">영상 생성 요청 만들기</button>
+      <button class="action-btn" id="video-generate-btn">NVIDIA로 영상 생성</button>
     </section>
 
     <section class="result-card">
@@ -864,6 +869,15 @@ const previewImage = (inputId, previewId) => {
   });
 };
 
+const fileToDataUrl = (file) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
+    reader.readAsDataURL(file);
+  });
+};
+
 const setBrowserResult = (text) => {
   const resultBox = document.querySelector('#browser-result');
   if (resultBox) resultBox.textContent = text;
@@ -988,31 +1002,29 @@ ${context}
 
   const imageBtn = document.querySelector('#image-generate-btn');
   if (imageBtn) {
-    imageBtn.addEventListener('click', () => {
+    imageBtn.addEventListener('click', async () => {
       const model = document.querySelector('#image-model-inline').value;
       const ratio = document.querySelector('#image-ratio').value;
       const style = document.querySelector('#image-style').value;
       const purpose = document.querySelector('#image-purpose').value;
       const prompt = document.querySelector('#image-prompt').value;
 
-      const result = `기능: 이미지 생성
-모델: ${model}
-비율: ${ratio}
-스타일: ${style}
-목적: ${purpose}
+      const resultBox = document.querySelector('#image-result');
+      if (!prompt.trim()) return alert('이미지 설명을 입력하세요.');
 
-프롬프트:
-${prompt}
-
-다음 단계에서 이 요청이 NVIDIA 이미지 생성 모델로 전송됩니다.`;
-
-      document.querySelector('#image-result').textContent = result;
-
-      saveHistory({
-        type: '이미지 생성',
-        title: prompt || '이미지 생성 요청',
-        content: result
+      resultBox.textContent = 'NVIDIA가 이미지를 생성하는 중입니다...';
+      const response = await window.arionAI.generateImage({
+        model,
+        prompt: `${prompt}\nStyle: ${style}. Purpose: ${purpose}. Composition ratio: ${ratio}.`
       });
+
+      if (!response.ok) {
+        resultBox.textContent = `생성 실패\n\n${response.error}`;
+        return;
+      }
+
+      resultBox.innerHTML = `<img src="${response.image}" alt="NVIDIA 생성 이미지" />`;
+      saveHistory({ type: '이미지 생성', title: prompt, content: `${model}로 이미지 생성 완료` });
     });
   }
 
@@ -1022,77 +1034,76 @@ ${prompt}
 
   const visionBtn = document.querySelector('#vision-analyze-btn');
   if (visionBtn) {
-    visionBtn.addEventListener('click', () => {
+    visionBtn.addEventListener('click', async () => {
       const model = document.querySelector('#vision-model-inline').value;
       const type = document.querySelector('#vision-type').value;
       const request = document.querySelector('#vision-request').value;
 
-      const result = `기능: 이미지 인식
-모델: ${model}
-분석 방식: ${type}
-추가 요청: ${request}
+      const file = document.querySelector('#vision-file').files?.[0];
+      const resultBox = document.querySelector('#vision-result');
+      if (!file) return alert('분석할 이미지를 선택하세요.');
 
-다음 단계에서 업로드 이미지와 함께 NVIDIA Vision 모델로 전송됩니다.`;
-
-      document.querySelector('#vision-result').textContent = result;
-
-      saveHistory({
-        type: '이미지 인식',
-        title: request || '이미지 분석 요청',
-        content: result
+      resultBox.textContent = 'NVIDIA Vision이 이미지를 분석하는 중입니다...';
+      const image = await fileToDataUrl(file);
+      const response = await window.arionAI.analyzeImage({
+        model,
+        image,
+        prompt: `분석 방식: ${type}. ${request || '이미지를 한국어로 자세히 분석하세요.'}`
       });
+
+      resultBox.textContent = response.ok ? response.text : `분석 실패\n\n${response.error}`;
+      if (response.ok) saveHistory({ type: '이미지 인식', title: request || type, content: response.text });
     });
   }
 
   const videoBtn = document.querySelector('#video-generate-btn');
   if (videoBtn) {
-    videoBtn.addEventListener('click', () => {
+    videoBtn.addEventListener('click', async () => {
       const model = document.querySelector('#video-model-inline').value;
       const length = document.querySelector('#video-length').value;
       const camera = document.querySelector('#camera-motion').value;
       const purpose = document.querySelector('#video-purpose').value;
       const motion = document.querySelector('#video-motion').value;
 
-      const result = `기능: 이미지 영상화
-모델: ${model}
-영상 길이: ${length}초
-카메라: ${camera}
-목적: ${purpose}
+      const file = document.querySelector('#video-file').files?.[0];
+      const resultBox = document.querySelector('#video-result');
+      if (!file) return alert('영상화할 이미지를 선택하세요.');
+      if (file.size > 180000) return alert('NVIDIA 영상 API 직접 전송은 180KB 이하 이미지를 사용하세요.');
 
-움직임 설명:
-${motion}
+      resultBox.textContent = 'NVIDIA가 영상을 생성하는 중입니다...';
+      const image = await fileToDataUrl(file);
+      const response = await window.arionAI.generateVideo({ model, image, length, camera, purpose, motion });
 
-다음 단계에서 이미지와 이 프롬프트가 NVIDIA 영상 생성 모델로 전송됩니다.`;
+      if (!response.ok) {
+        resultBox.textContent = `영상 생성 실패\n\n${response.error}`;
+        return;
+      }
 
-      document.querySelector('#video-result').textContent = result;
-
-      saveHistory({
-        type: '이미지 영상화',
-        title: motion || '영상 생성 요청',
-        content: result
-      });
+      resultBox.innerHTML = `<video src="${response.video}" controls autoplay loop></video>`;
+      saveHistory({ type: '이미지 영상화', title: motion || '영상 생성', content: `${model}로 영상 생성 완료` });
     });
   }
 
   const ocrBtn = document.querySelector('#ocr-run-btn');
   if (ocrBtn) {
-    ocrBtn.addEventListener('click', () => {
+    ocrBtn.addEventListener('click', async () => {
       const model = document.querySelector('#ocr-model-inline').value;
       const type = document.querySelector('#ocr-type').value;
 
-      const result = `기능: OCR
-모델: ${model}
-추출 방식: ${type}
+      const file = document.querySelector('#ocr-file').files?.[0];
+      const resultBox = document.querySelector('#ocr-result');
+      if (!file) return alert('글자를 추출할 이미지를 선택하세요.');
 
-다음 단계에서 업로드 이미지가 NVIDIA OCR 모델로 전송됩니다.`;
-
-      document.querySelector('#ocr-result').textContent = result;
-
-      saveHistory({
-        type: 'OCR',
-        title: 'OCR 요청',
-        content: result
+      resultBox.textContent = 'NVIDIA Vision OCR이 글자를 추출하는 중입니다...';
+      const image = await fileToDataUrl(file);
+      const response = await window.arionAI.analyzeImage({
+        model,
+        image,
+        prompt: `OCR 추출 방식: ${type}. 이미지의 모든 글자를 원문 순서와 줄바꿈을 최대한 유지해 추출하세요. 설명 없이 추출 결과만 반환하세요.`
       });
+
+      resultBox.textContent = response.ok ? response.text : `OCR 실패\n\n${response.error}`;
+      if (response.ok) saveHistory({ type: 'OCR', title: 'OCR 추출', content: response.text });
     });
   }
 

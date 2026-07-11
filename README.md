@@ -1,5 +1,7 @@
 # ARION AI Desktop
 
+![ARION AI Desktop](assets/arion-hero-v2.png)
+
 ARION AI Desktop is a Korean-first Electron workspace for AI chat, coding support,
 media workflows, browser automation, and local self-diagnostics. Text generation
 uses NVIDIA's OpenAI-compatible API, while browser work runs in an isolated
@@ -8,7 +10,7 @@ Playwright worker.
 ## Current capabilities
 
 - NVIDIA model selection for chat and coding
-- Image, vision, video, and OCR workflow screens
+- NVIDIA-backed image generation, Vision analysis, image-to-video, and OCR
 - Browser open, navigation, screenshot, and shutdown controls
 - Approval-gated browser click, text input, and scrolling
 - Read-only application, API, and browser-worker diagnostics
@@ -18,8 +20,8 @@ Playwright worker.
 - Human-readable diagnostic cards and JSON history export
 - Context-isolated Electron renderer with a narrow preload API
 
-Media generation and analysis screens currently provide the product workflow and
-request preparation layer. Their provider-specific API execution is planned work.
+Media requests use NVIDIA-hosted prototype endpoints. Model availability, quotas,
+and response times depend on the NVIDIA Developer Program account attached to the key.
 
 ## Quick start
 
@@ -76,8 +78,8 @@ architecture, product scope, security model, milestones, and delivery checklist.
 ## Status
 
 This repository is an active foundation build. The immediate priorities are
-provider-backed media execution, structured task orchestration, permissioned file
-tools, expanded automated tests, and signed installers.
+structured task orchestration, permissioned file tools, expanded automated tests,
+large-asset upload support, and signed installers.
 
 ## License
 

@@ -15,6 +15,10 @@ if (started) {
 }
 
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_IMAGE_URL =
+  'https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-xl';
+const NVIDIA_VIDEO_URL =
+  'https://ai.api.nvidia.com/v1/genai/stabilityai/stable-video-diffusion';
 
 let browserWorker = null;
 let browserRequestId = 1;
@@ -113,6 +117,47 @@ const parseNvidiaResponse = (rawText) => {
   if (reasoningContent) return reasoningContent;
 
   return JSON.stringify(data, null, 2);
+};
+
+const requestNvidiaJson = async (url, body, timeoutMs = 120000) => {
+  const apiKey = getNvidiaApiKey();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const rawText = await response.text();
+
+    if (!response.ok) {
+      throw new Error(`NVIDIA API ${response.status}: ${rawText || '응답 없음'}`);
+    }
+
+    return JSON.parse(rawText);
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('NVIDIA 미디어 요청 시간이 초과되었습니다.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
+const extractArtifactDataUrl = (data, mimeType) => {
+  const artifact = data?.artifacts?.[0] || data?.data?.[0] || data?.output?.[0];
+  const base64 = artifact?.base64 || artifact?.b64_json || artifact?.content;
+
+  if (!base64) throw new Error('NVIDIA 응답에서 생성 결과를 찾지 못했습니다.');
+  return base64.startsWith('data:') ? base64 : `data:${mimeType};base64,${base64}`;
 };
 
 const requestNvidia = async ({
@@ -763,6 +808,73 @@ ipcMain.handle('nvidia-connection-test', async (_event, payload = {}) => {
       latencyMs: Date.now() - startedAt,
       error: error.message || String(error),
     };
+  }
+});
+
+ipcMain.handle('nvidia-image-generate', async (_event, payload) => {
+  try {
+    const prompt = String(payload?.prompt || '').trim();
+    if (!prompt) throw new Error('이미지 설명을 입력하세요.');
+
+    const data = await requestNvidiaJson(NVIDIA_IMAGE_URL, {
+      text_prompts: [{ text: prompt, weight: 1 }],
+      cfg_scale: 5,
+      sampler: 'K_DPM_2_ANCESTRAL',
+      samples: 1,
+      seed: 0,
+      steps: 30,
+      width: 1024,
+      height: 1024,
+    });
+
+    return { ok: true, image: extractArtifactDataUrl(data, 'image/png') };
+  } catch (error) {
+    return { ok: false, error: error.message || String(error) };
+  }
+});
+
+ipcMain.handle('nvidia-image-analyze', async (_event, payload) => {
+  try {
+    const model = payload?.model || 'meta/llama-3.2-90b-vision-instruct';
+    const prompt = String(payload?.prompt || '이미지를 자세히 분석하세요.');
+    const image = String(payload?.image || '');
+    if (!image.startsWith('data:image/')) throw new Error('분석할 이미지가 없습니다.');
+
+    const data = await requestNvidiaJson(NVIDIA_CHAT_URL, {
+      model,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: image } },
+        ],
+      }],
+      max_tokens: 1024,
+      temperature: 0.2,
+      stream: false,
+    });
+
+    return { ok: true, text: data?.choices?.[0]?.message?.content || JSON.stringify(data) };
+  } catch (error) {
+    return { ok: false, error: error.message || String(error) };
+  }
+});
+
+ipcMain.handle('nvidia-video-generate', async (_event, payload) => {
+  try {
+    const image = String(payload?.image || '');
+    if (!image.startsWith('data:image/')) throw new Error('영상화할 이미지가 없습니다.');
+
+    const data = await requestNvidiaJson(NVIDIA_VIDEO_URL, {
+      image,
+      seed: 0,
+      cfg_scale: 1.8,
+      motion_bucket_id: 127,
+    }, 180000);
+
+    return { ok: true, video: extractArtifactDataUrl(data, 'video/mp4') };
+  } catch (error) {
+    return { ok: false, error: error.message || String(error) };
   }
 });
 

@@ -22,58 +22,33 @@ export const MODEL_OPTIONS = {
 
   imageGeneration: [
     {
-      label: '빠른 이미지 생성',
-      value: 'black-forest-labs/FLUX.1-schnell',
-      description: '빠른 이미지 생성, MVP 기본값'
-    },
-    {
-      label: '이미지 편집 / 참조 유지',
-      value: 'black-forest-labs/FLUX.1-Kontext-dev',
-      description: '캐릭터 유지, 이미지 수정, 스타일 변경'
-    },
-    {
-      label: '고품질 이미지 생성',
-      value: 'stabilityai/stable-diffusion-3.5-large',
-      description: '고품질 이미지 생성'
-    },
-    {
-      label: 'FLUX Dev',
-      value: 'black-forest-labs/FLUX.1-dev',
-      description: '고품질 테스트용'
-    },
-    {
-      label: 'FLUX 2 Klein',
-      value: 'black-forest-labs/flux.2-klein-4b',
-      description: '최신 경량 이미지 생성 후보'
+      label: 'Stable Diffusion XL',
+      value: 'stabilityai/stable-diffusion-xl',
+      description: 'NVIDIA 공식 이미지 생성 엔드포인트'
     }
   ],
 
   vision: [
     {
-      label: '이미지/영상 분석',
-      value: 'nvidia/cosmos3-nano-reasoner',
-      description: '이미지와 영상 장면 이해'
-    },
-    {
-      label: '멀티모달 분석',
-      value: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-      description: '이미지, 영상, 음성, 텍스트 이해'
+      label: 'Llama 3.2 Vision 90B',
+      value: 'meta/llama-3.2-90b-vision-instruct',
+      description: 'NVIDIA 공식 Vision 채팅 엔드포인트'
     }
   ],
 
   video: [
     {
-      label: '이미지 영상화',
-      value: 'nvidia/cosmos3-nano',
-      description: '이미지 또는 텍스트 기반 영상 생성'
+      label: 'Stable Video Diffusion',
+      value: 'stabilityai/stable-video-diffusion',
+      description: 'NVIDIA 공식 이미지 영상화 엔드포인트'
     }
   ],
 
   ocr: [
     {
-      label: '이미지 글자 인식',
-      value: 'nvidia/nemotron-ocr-v2',
-      description: 'OCR, 문서, 캡처 이미지 분석'
+      label: 'Llama 3.2 Vision OCR',
+      value: 'meta/llama-3.2-90b-vision-instruct',
+      description: '문서와 이미지 텍스트 추출'
     }
   ]
 };
@@ -81,8 +56,8 @@ export const MODEL_OPTIONS = {
 export const DEFAULT_MODEL_SELECTION = {
   chat: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
   coding: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-  imageGeneration: 'black-forest-labs/FLUX.1-schnell',
-  vision: 'nvidia/cosmos3-nano-reasoner',
-  video: 'nvidia/cosmos3-nano',
-  ocr: 'nvidia/nemotron-ocr-v2'
+  imageGeneration: 'stabilityai/stable-diffusion-xl',
+  vision: 'meta/llama-3.2-90b-vision-instruct',
+  video: 'stabilityai/stable-video-diffusion',
+  ocr: 'meta/llama-3.2-90b-vision-instruct'
 };

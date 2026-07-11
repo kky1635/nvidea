@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld('arionAI', {
   cancel: () => ipcRenderer.invoke('nvidia-cancel'),
   testConnection: (model) =>
     ipcRenderer.invoke('nvidia-connection-test', { model }),
+  generateImage: (payload) => ipcRenderer.invoke('nvidia-image-generate', payload),
+  analyzeImage: (payload) => ipcRenderer.invoke('nvidia-image-analyze', payload),
+  generateVideo: (payload) => ipcRenderer.invoke('nvidia-video-generate', payload),
 });
 
 contextBridge.exposeInMainWorld('arionBrowser', {
