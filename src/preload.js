@@ -27,3 +27,11 @@ contextBridge.exposeInMainWorld('arionDiagnostics', {
   browserStatus: () => ipcRenderer.invoke('diagnostics-browser'),
   upgradePlan: () => ipcRenderer.invoke('diagnostics-upgrade-plan'),
 });
+
+contextBridge.exposeInMainWorld('arionTriad', {
+  diagnostics: (payload) => ipcRenderer.invoke('triad-diagnostics', payload),
+  preview: (payload) => ipcRenderer.invoke('triad-preview', payload),
+  nvidiaModels: () => ipcRenderer.invoke('triad-nvidia-models'),
+  plan: (payload) => ipcRenderer.invoke('triad-plan', payload),
+  implement: (payload) => ipcRenderer.invoke('triad-implement', payload),
+});

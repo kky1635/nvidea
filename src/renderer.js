@@ -1,11 +1,15 @@
 import './index.css';
 import { MODEL_OPTIONS, DEFAULT_MODEL_SELECTION } from './modelOptions.js';
+import { DEFAULT_TRIAD_RUNTIME, TRIAD_OPTIONS, normalizeTriadRuntime } from './orchestration/runtime-options.js';
 import arionHeroUrl from '../assets/arion-hero-v2.png';
+import arionTriadHeroUrl from '../assets/arion-triad-hero-v2.png';
 
 const root = document.querySelector('#root');
 
 const STORAGE_KEY_MODELS = 'arion_model_settings';
+const STORAGE_KEY_TRIAD = 'arion_triad_runtime_settings';
 const STORAGE_KEY_HISTORY = 'arion_work_history';
+let triadSession = null;
 
 const pageInfo = {
   chat: {
@@ -16,6 +20,11 @@ const pageInfo = {
   coding: {
     title: '코딩 요청',
     desc: '오류 수정, 코드 작성, 앱 기능 구현을 요청하세요.',
+    modelType: 'coding'
+  },
+  triad: {
+    title: 'AI 개발 파이프라인',
+    desc: 'NVIDIA 초안, Claude Code 설계 검토, Codex 구현과 검증을 순서대로 실행합니다.',
     modelType: 'coding'
   },
   image: {
@@ -153,6 +162,7 @@ const appShell = () => {
         <nav class="menu">
           <button class="active" data-page="chat">AI 대화</button>
           <button data-page="coding">코딩 요청</button>
+          <button data-page="triad">AI 개발 파이프라인</button>
           <button data-page="image">이미지 생성</button>
           <button data-page="vision">이미지 인식</button>
           <button data-page="video">이미지 영상화</button>
@@ -164,8 +174,8 @@ const appShell = () => {
         </nav>
 
         <div class="sidebar-bottom">
-          <p>NVIDIA Only MVP</p>
-          <span>v0.4.0</span>
+          <p>NVIDIA × Claude Code × Codex</p>
+          <span>Local subscription mode</span>
         </div>
       </aside>
 
@@ -639,6 +649,155 @@ const diagnosticsPage = () => {
   `;
 };
 
+const loadTriadRuntime = () => {
+  try {
+    return normalizeTriadRuntime(JSON.parse(localStorage.getItem(STORAGE_KEY_TRIAD) || '{}'));
+  } catch {
+    return { ...DEFAULT_TRIAD_RUNTIME };
+  }
+};
+
+const saveTriadRuntime = (runtime) => {
+  const normalized = normalizeTriadRuntime(runtime);
+  localStorage.setItem(STORAGE_KEY_TRIAD, JSON.stringify(normalized));
+  return normalized;
+};
+
+const escapeAttribute = (value) => String(value)
+  .replaceAll('&', '&amp;')
+  .replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;');
+
+const optionTags = (items, selected) => items.map((item) => {
+  const option = typeof item === 'string' ? { value: item, label: item } : item;
+  return `<option value="${escapeAttribute(option.value)}" ${option.value === selected ? 'selected' : ''}>${option.label}</option>`;
+}).join('');
+
+const readTriadRuntimeForm = () => saveTriadRuntime({
+  nvidiaModel: document.querySelector('#triad-nvidia-model')?.value,
+  nvidiaPreset: document.querySelector('#triad-nvidia-preset')?.value,
+  claudeModel: document.querySelector('#triad-claude-model')?.value,
+  claudeEffort: document.querySelector('#triad-claude-effort')?.value,
+  codexModel: document.querySelector('#triad-codex-model')?.value,
+  codexEffort: document.querySelector('#triad-codex-effort')?.value,
+  codexSpeed: document.querySelector('#triad-codex-speed')?.value,
+});
+
+const triadPage = () => {
+  const runtime = loadTriadRuntime();
+  return `
+    ${featureHeader(
+      'Verified Build Pipeline',
+      '세 AI가 역할을 나눠 만드는 개발 작업실',
+      'NVIDIA는 빠르게 초안을 만들고, Claude Code는 저장소를 읽기 전용으로 검토하며, Codex가 승인된 계획을 구현하고 테스트합니다.',
+      'Local CLI + NVIDIA API'
+    )}
+
+    <section class="brand-visual" aria-label="ARION three-agent pipeline">
+      <img src="${arionTriadHeroUrl}" alt="세 개의 AI 흐름이 하나의 아리온 질주로 합쳐지는 모습" />
+    </section>
+
+    <section class="tool-card">
+      <h3>1. 연결 상태 확인</h3>
+      <div class="inline-actions">
+        <button class="secondary-btn" id="triad-diagnostics-btn">세 도구 연결 점검</button>
+      </div>
+      <div class="provider-grid" id="triad-provider-status">
+        <article class="provider-card"><strong>NVIDIA</strong><span>점검 전</span></article>
+        <article class="provider-card"><strong>Claude Code</strong><span>점검 전</span></article>
+        <article class="provider-card"><strong>Codex</strong><span>점검 전</span></article>
+      </div>
+    </section>
+
+    <section class="tool-card">
+      <div class="section-row">
+        <div>
+          <h3>2. 모델·속도·추론 설정</h3>
+          <p class="note">각 단계가 맡은 역할에 맞춰 실행할 모델과 사고 깊이를 선택합니다.</p>
+        </div>
+        <button class="secondary-btn" id="triad-models-refresh-btn">NVIDIA 모델 불러오기</button>
+      </div>
+
+      <div class="agent-setting-grid">
+        <article class="agent-setting-card nvidia-setting">
+          <div class="agent-setting-title"><span>N</span><strong>NVIDIA 초안</strong></div>
+          <label class="field">
+            <span>모델</span>
+            <input id="triad-nvidia-model" list="triad-nvidia-model-list" value="${escapeAttribute(runtime.nvidiaModel)}" spellcheck="false" />
+            <datalist id="triad-nvidia-model-list"></datalist>
+          </label>
+          <label class="field">
+            <span>생성 속도·깊이</span>
+            <select id="triad-nvidia-preset">${optionTags(TRIAD_OPTIONS.nvidiaPresets, runtime.nvidiaPreset)}</select>
+          </label>
+        </article>
+
+        <article class="agent-setting-card claude-setting">
+          <div class="agent-setting-title"><span>C</span><strong>Claude Code 설계</strong></div>
+          <label class="field">
+            <span>모델</span>
+            <select id="triad-claude-model">${optionTags(TRIAD_OPTIONS.claudeModels, runtime.claudeModel)}</select>
+          </label>
+          <label class="field">
+            <span>추론 강도</span>
+            <select id="triad-claude-effort">${optionTags(TRIAD_OPTIONS.claudeEfforts, runtime.claudeEffort)}</select>
+          </label>
+        </article>
+
+        <article class="agent-setting-card codex-setting">
+          <div class="agent-setting-title"><span>X</span><strong>Codex 구현</strong></div>
+          <label class="field">
+            <span>모델</span>
+            <select id="triad-codex-model">${optionTags(TRIAD_OPTIONS.codexModels, runtime.codexModel)}</select>
+          </label>
+          <label class="field">
+            <span>추론 강도</span>
+            <select id="triad-codex-effort">${optionTags(TRIAD_OPTIONS.codexEfforts, runtime.codexEffort)}</select>
+          </label>
+          <label class="field">
+            <span>응답 속도</span>
+            <select id="triad-codex-speed">${optionTags(TRIAD_OPTIONS.codexSpeeds, runtime.codexSpeed)}</select>
+          </label>
+          <p class="credit-warning">빠른 모드는 지원 모델에서 더 많은 ChatGPT 크레딧을 사용할 수 있습니다.</p>
+        </article>
+      </div>
+      <p class="status-line" id="triad-model-status" aria-live="polite">설정은 이 PC에 자동 저장됩니다.</p>
+    </section>
+
+    <section class="tool-card">
+      <h3>3. 만들 작업 입력</h3>
+      <label class="field full">
+        <span>프로젝트 폴더</span>
+        <input id="triad-project-path" value="D:\\GitHub\\nvidea" spellcheck="false" />
+      </label>
+      <label class="field full">
+        <span>작업 요청</span>
+        <textarea id="triad-task" placeholder="예: 로그인 오류를 재현하고 원인을 찾은 뒤 수정, 테스트, 패키징까지 진행해줘."></textarea>
+      </label>
+      <div class="approval-note">
+        <strong>승인 경계</strong>
+        <span>계획 생성은 읽기 전용입니다. Codex 구현 버튼을 누를 때만 프로젝트 파일 수정이 허용됩니다. 배포·게시·삭제는 자동 실행하지 않습니다.</span>
+      </div>
+      <div class="inline-actions settings-actions">
+        <button class="secondary-btn" id="triad-preview-btn">프롬프트 미리보기</button>
+        <button class="action-btn" id="triad-plan-btn">NVIDIA + Claude 계획 생성</button>
+        <button class="danger-btn" id="triad-implement-btn" disabled>승인하고 Codex 구현</button>
+      </div>
+      <p class="status-line" id="triad-run-status" aria-live="polite"></p>
+    </section>
+
+    <section class="result-card">
+      <h3>단계별 결과</h3>
+      <div class="triad-results">
+        <article><strong>NVIDIA 초안</strong><pre id="triad-nvidia-result">아직 실행되지 않았습니다.</pre></article>
+        <article><strong>Claude Code 검토</strong><pre id="triad-claude-result">아직 실행되지 않았습니다.</pre></article>
+        <article><strong>Codex 구현·테스트</strong><pre id="triad-codex-result">아직 실행되지 않았습니다.</pre></article>
+      </div>
+    </section>
+  `;
+};
+
 const historyPage = () => {
   const history = loadHistory();
 
@@ -737,6 +896,7 @@ const renderPage = (page) => {
   const pages = {
     chat: chatPage,
     coding: codingPage,
+    triad: triadPage,
     image: imagePage,
     vision: visionPage,
     video: videoPage,
@@ -948,6 +1108,115 @@ const bindPageEvents = () => {
         event.preventDefault();
         sendChatMessage();
       }
+    });
+  }
+
+  const triadDiagnosticsBtn = document.querySelector('#triad-diagnostics-btn');
+  if (triadDiagnosticsBtn) {
+    triadDiagnosticsBtn.addEventListener('click', async () => {
+      const projectPath = document.querySelector('#triad-project-path').value.trim();
+      const box = document.querySelector('#triad-provider-status');
+      box.textContent = '연결 상태를 확인하는 중입니다...';
+      const result = await window.arionTriad.diagnostics({ projectPath });
+      box.innerHTML = '';
+      (result.providers || []).forEach((provider) => {
+        const card = document.createElement('article');
+        card.className = `provider-card ${provider.ok ? 'pass' : 'fail'}`;
+        const name = document.createElement('strong');
+        const message = document.createElement('span');
+        name.textContent = provider.name;
+        message.textContent = provider.message;
+        card.append(name, message);
+        box.appendChild(card);
+      });
+      if (!result.providers?.length) box.textContent = result.error || '진단 결과가 없습니다.';
+    });
+  }
+
+  const triadPreviewBtn = document.querySelector('#triad-preview-btn');
+  if (triadPreviewBtn) {
+    triadPreviewBtn.addEventListener('click', async () => {
+      const task = document.querySelector('#triad-task').value.trim();
+      const projectPath = document.querySelector('#triad-project-path').value.trim();
+      const status = document.querySelector('#triad-run-status');
+      const runtime = readTriadRuntimeForm();
+      const result = await window.arionTriad.preview({ task, projectPath, runtime });
+      status.className = `status-line ${result.ok ? 'pass' : 'fail'}`;
+      status.textContent = result.ok
+        ? result.stages.map((stage) => `${stage.title} · ${stage.mode}`).join(' → ')
+        : result.error;
+    });
+  }
+
+  const triadPlanBtn = document.querySelector('#triad-plan-btn');
+  if (triadPlanBtn) {
+    triadPlanBtn.addEventListener('click', async () => {
+      const task = document.querySelector('#triad-task').value.trim();
+      const projectPath = document.querySelector('#triad-project-path').value.trim();
+      const status = document.querySelector('#triad-run-status');
+      const implementBtn = document.querySelector('#triad-implement-btn');
+      if (!task) return alert('만들 작업을 입력하세요.');
+      status.className = 'status-line running';
+      status.textContent = 'NVIDIA 초안 작성 후 Claude Code가 저장소를 검토하는 중입니다...';
+      implementBtn.disabled = true;
+      const runtime = readTriadRuntimeForm();
+      const result = await window.arionTriad.plan({ task, projectPath, runtime });
+      document.querySelector('#triad-nvidia-result').textContent = result.nvidiaDraft || '결과 없음';
+      document.querySelector('#triad-claude-result').textContent = result.claudePlan || result.error || '결과 없음';
+      status.className = `status-line ${result.ok ? 'pass' : 'fail'}`;
+      status.textContent = result.ok ? '계획 생성 완료. 내용을 확인한 뒤 구현을 승인하세요.' : `계획 생성 실패: ${result.error}`;
+      if (result.ok) {
+        triadSession = { task, projectPath, claudePlan: result.claudePlan, runtime };
+        implementBtn.disabled = false;
+      }
+    });
+  }
+
+  const triadModelsRefreshBtn = document.querySelector('#triad-models-refresh-btn');
+  if (triadModelsRefreshBtn) {
+    triadModelsRefreshBtn.addEventListener('click', async () => {
+      const status = document.querySelector('#triad-model-status');
+      const list = document.querySelector('#triad-nvidia-model-list');
+      status.className = 'status-line running';
+      status.textContent = 'NVIDIA에서 사용 가능한 모델을 조회하는 중입니다...';
+      const result = await window.arionTriad.nvidiaModels();
+      list.replaceChildren();
+      (result.models || []).forEach((model) => {
+        const option = document.createElement('option');
+        option.value = model;
+        list.appendChild(option);
+      });
+      status.className = `status-line ${result.ok ? 'pass' : 'fail'}`;
+      status.textContent = result.ok
+        ? `${result.models.length}개 모델을 불러왔습니다. 모델 입력칸에서 검색하세요.`
+        : `모델 조회 실패: ${result.error}`;
+    });
+  }
+
+  document.querySelectorAll('#triad-nvidia-model, #triad-nvidia-preset, #triad-claude-model, #triad-claude-effort, #triad-codex-model, #triad-codex-effort, #triad-codex-speed')
+    .forEach((control) => control.addEventListener('change', () => {
+      readTriadRuntimeForm();
+      const status = document.querySelector('#triad-model-status');
+      if (status) {
+        status.className = 'status-line pass';
+        status.textContent = '모델 실행 설정을 저장했습니다.';
+      }
+    }));
+
+  const triadImplementBtn = document.querySelector('#triad-implement-btn');
+  if (triadImplementBtn) {
+    triadImplementBtn.addEventListener('click', async () => {
+      if (!triadSession) return alert('먼저 계획을 생성하세요.');
+      if (!confirm('Codex가 선택한 프로젝트의 파일을 수정하고 테스트하도록 승인할까요?\n배포·게시·삭제는 실행하지 않습니다.')) return;
+      const status = document.querySelector('#triad-run-status');
+      status.className = 'status-line running';
+      status.textContent = 'Codex가 구현과 테스트를 수행하는 중입니다...';
+      triadImplementBtn.disabled = true;
+      const result = await window.arionTriad.implement(triadSession);
+      document.querySelector('#triad-codex-result').textContent = result.output || result.error || '결과 없음';
+      status.className = `status-line ${result.ok ? 'pass' : 'fail'}`;
+      status.textContent = result.ok ? 'Codex 작업 완료. 출력에 기록된 테스트와 남은 인증을 확인하세요.' : `Codex 작업 실패: ${result.error}`;
+      triadImplementBtn.disabled = false;
     });
   }
 

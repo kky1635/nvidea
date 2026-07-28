@@ -5,6 +5,14 @@ import { promises as fsp } from 'node:fs';
 import { fork } from 'node:child_process';
 import started from 'electron-squirrel-startup';
 import dotenv from 'dotenv';
+import {
+  createWorkflowPreview,
+  runCliDiagnostics,
+  runClaudeReview,
+  runCodexImplementation,
+} from './orchestration/pipeline.js';
+import { buildNvidiaTaskPrompt } from './orchestration/prompts.js';
+import { NVIDIA_PRESET_VALUES, normalizeTriadRuntime } from './orchestration/runtime-options.js';
 
 dotenv.config({
   path: path.join(process.cwd(), '.env'),
@@ -15,6 +23,7 @@ if (started) {
 }
 
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_MODELS_URL = 'https://integrate.api.nvidia.com/v1/models';
 const NVIDIA_IMAGE_URL =
   'https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-xl';
 const NVIDIA_VIDEO_URL =
@@ -152,6 +161,23 @@ const requestNvidiaJson = async (url, body, timeoutMs = 120000) => {
   }
 };
 
+const listNvidiaModels = async () => {
+  const apiKey = getNvidiaApiKey();
+  const response = await fetch(NVIDIA_MODELS_URL, {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: 'application/json',
+    },
+  });
+  const rawText = await response.text();
+  if (!response.ok) throw new Error(`NVIDIA 모델 조회 ${response.status}: ${rawText || '응답 없음'}`);
+  const data = JSON.parse(rawText);
+  return (data?.data || [])
+    .map((model) => String(model?.id || '').trim())
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+};
+
 const extractArtifactDataUrl = (data, mimeType) => {
   const artifact = data?.artifacts?.[0] || data?.data?.[0] || data?.output?.[0];
   const base64 = artifact?.base64 || artifact?.b64_json || artifact?.content;
@@ -165,6 +191,8 @@ const requestNvidia = async ({
   messages,
   mode,
   maxTokens = 2048,
+  temperature = 0.7,
+  topP = 0.95,
   requestController,
 }) => {
   const apiKey = getNvidiaApiKey();
@@ -183,8 +211,8 @@ const requestNvidia = async ({
         content: prompt,
       },
     ],
-    temperature: 0.7,
-    top_p: 0.95,
+    temperature,
+    top_p: topP,
     max_tokens: maxTokens,
     stream: false,
   };
@@ -920,6 +948,79 @@ ipcMain.handle('diagnostics-browser', async () => {
 
 ipcMain.handle('diagnostics-upgrade-plan', async () => {
   return createUpgradePlan();
+});
+
+ipcMain.handle('triad-diagnostics', async (_event, payload = {}) => {
+  try {
+    return await runCliDiagnostics(payload.projectPath || process.cwd());
+  } catch (error) {
+    return { ok: false, error: error.message || String(error), providers: [] };
+  }
+});
+
+ipcMain.handle('triad-preview', async (_event, payload = {}) => {
+  try {
+    return { ok: true, ...createWorkflowPreview(payload) };
+  } catch (error) {
+    return { ok: false, error: error.message || String(error) };
+  }
+});
+
+ipcMain.handle('triad-nvidia-models', async () => {
+  try {
+    return { ok: true, models: await listNvidiaModels() };
+  } catch (error) {
+    return { ok: false, models: [], error: error.message || String(error) };
+  }
+});
+
+ipcMain.handle('triad-plan', async (_event, payload = {}) => {
+  try {
+    const task = String(payload.task || '').trim();
+    const projectPath = String(payload.projectPath || process.cwd());
+    if (!task) throw new Error('작업 내용을 입력하세요.');
+
+    const runtime = normalizeTriadRuntime(payload.runtime);
+    const preset = NVIDIA_PRESET_VALUES[runtime.nvidiaPreset];
+    const model = runtime.nvidiaModel || process.env.NVIDIA_CHAT_MODEL;
+    const nvidiaDraft = await requestNvidia({
+      model,
+      mode: 'triad-planning',
+      maxTokens: preset.maxTokens,
+      temperature: preset.temperature,
+      topP: preset.topP,
+      messages: [{ role: 'user', content: buildNvidiaTaskPrompt({ task, projectPath }) }],
+    });
+
+    const claude = await runClaudeReview({ task, projectPath, nvidiaDraft, runtime });
+    if (!claude.ok) {
+      return {
+        ok: false,
+        stage: 'claude',
+        nvidiaDraft,
+        error: claude.stderr || claude.error || 'Claude Code 검토에 실패했습니다.',
+      };
+    }
+
+    return { ok: true, stage: 'planned', nvidiaDraft, claudePlan: claude.text };
+  } catch (error) {
+    return { ok: false, stage: 'nvidia', error: error.message || String(error) };
+  }
+});
+
+ipcMain.handle('triad-implement', async (_event, payload = {}) => {
+  try {
+    const result = await runCodexImplementation(payload);
+    return {
+      ok: result.ok,
+      stage: 'codex',
+      output: result.stdout,
+      error: result.stderr || result.error,
+      code: result.code,
+    };
+  } catch (error) {
+    return { ok: false, stage: 'codex', error: error.message || String(error) };
+  }
 });
 
 app.whenReady().then(() => {

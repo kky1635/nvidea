@@ -653,3 +653,115 @@ button {
 .diagnostic-item.fail .diagnostic-state { color: #b91c1c; }
 .diagnostic-item.plan .diagnostic-state { color: #1d4ed8; }
 .diagnostic-loading { padding: 18px; color: #1d4ed8; font-weight: 800; }
+
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 96px;
+  padding: 18px;
+  border: 1px solid #d1d5db;
+  border-radius: 18px;
+  background: #f9fafb;
+}
+
+.provider-card span { color: #6b7280; line-height: 1.5; }
+.provider-card.pass { border-color: #6ee7b7; background: #ecfdf5; }
+.provider-card.fail { border-color: #fca5a5; background: #fef2f2; }
+
+.agent-setting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.agent-setting-card {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 20px;
+  background: #f9fafb;
+}
+
+.agent-setting-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agent-setting-title > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: white;
+  background: #111827;
+  font-weight: 900;
+}
+
+.nvidia-setting { border-top: 4px solid #76b900; }
+.claude-setting { border-top: 4px solid #d97706; }
+.codex-setting { border-top: 4px solid #2563eb; }
+.nvidia-setting .agent-setting-title > span { background: #568600; }
+.claude-setting .agent-setting-title > span { background: #b45309; }
+.codex-setting .agent-setting-title > span { background: #1d4ed8; }
+
+.credit-warning {
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: #92400e;
+  background: #fffbeb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.approval-note {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-left: 4px solid #7c3aed;
+  background: #f5f3ff;
+  color: #4c1d95;
+}
+
+.triad-results {
+  display: grid;
+  gap: 18px;
+}
+
+.triad-results article {
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.triad-results article > strong {
+  display: block;
+  padding: 14px 18px;
+  background: #f9fafb;
+}
+
+.triad-results pre { margin: 0; border-radius: 0; max-height: 360px; overflow: auto; }
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+@media (max-width: 900px) {
+  .provider-grid,
+  .agent-setting-grid { grid-template-columns: 1fr; }
+}

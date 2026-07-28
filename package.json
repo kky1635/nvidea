@@ -7,7 +7,8 @@
   "private": true,
   "scripts": {
     "start": "electron-forge start",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/browserWorker.cjs",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/browserWorker.cjs && node --check src/orchestration/cli-runner.js && node --check src/orchestration/pipeline.js && node --check src/orchestration/prompts.js && node --check src/orchestration/runtime-options.js",
+    "test": "node --test test/*.test.mjs",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",

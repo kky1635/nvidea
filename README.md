@@ -19,13 +19,18 @@ Playwright worker.
 - Cancellable AI chat requests
 - Human-readable diagnostic cards and JSON history export
 - Context-isolated Electron renderer with a narrow preload API
+- NVIDIA → Claude Code → Codex development pipeline with an explicit write approval gate
+- Per-run Claude model/effort and Codex model/reasoning/speed controls
+- Dynamic NVIDIA model discovery through the connected NIM account
 
 Media requests use NVIDIA-hosted prototype endpoints. Model availability, quotas,
 and response times depend on the NVIDIA Developer Program account attached to the key.
 
 ## Quick start
 
-Requirements: Node.js 20 or newer and an NVIDIA API key.
+Requirements: Node.js 20 or newer, an NVIDIA API key, and locally authenticated
+Claude Code and Codex CLIs. Claude Code and Codex reuse each Windows user's own
+subscription login; the NVIDIA call uses the API key stored in `.env`.
 
 ```powershell
 npm install
@@ -33,6 +38,23 @@ Copy-Item .env.example .env
 # Edit .env and set NVIDIA_API_KEY
 npm start
 ```
+
+Install and authenticate the local coding agents once on each team member's PC:
+
+```powershell
+npm install --global @anthropic-ai/claude-code @openai/codex
+claude
+codex login
+```
+
+Open **AI 개발 파이프라인** to choose:
+
+- NVIDIA draft model and fast/balanced/deep generation preset
+- Claude Code model and effort (`low` through `max`)
+- Codex model, reasoning effort, and standard/fast response mode
+
+Fast mode can consume more ChatGPT credits and is therefore never selected by
+default. Model availability still depends on each signed-in account.
 
 Create a packaged desktop build:
 
@@ -67,6 +89,9 @@ src/renderer.js         Product screens and interactions
 src/modelOptions.js     Model catalog and defaults
 src/browserWorker.cjs   Isolated Playwright browser process
 src/index.css           Responsive desktop UI
+src/orchestration/      Prompt handoff, CLI execution, runtime option validation
+prompts/                Role-specific NVIDIA, Claude, Codex, and verification prompts
+test/                   Orchestration safety and option tests
 docs/                   Architecture and build planning
 ```
 
